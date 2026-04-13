@@ -1,0 +1,356 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  RESEARCHER
+  REVIEWER
+  SALES
+}
+
+enum SearchStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum QualificationStatus {
+  UNREVIEWED
+  RELEVANT
+  MAYBE
+  REJECT
+  DUPLICATE
+  COMPETITOR
+  AGENCY
+  NOT_A_BUSINESS
+  NO_CONTACT_METHOD
+  OUTSIDE_TARGET_NICHE
+}
+
+enum ReviewDecision {
+  RELEVANT
+  MAYBE
+  REJECT
+  DUPLICATE
+  COMPETITOR
+  AGENCY
+  NOT_A_BUSINESS
+  NO_CONTACT_METHOD
+  OUTSIDE_TARGET_NICHE
+}
+
+enum EnrichmentStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum CrmExportStatus {
+  QUEUED
+  EXPORTED
+  FAILED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  VERIFIED
+  REJECTED
+}
+
+model User {
+  id             String               @id @default(cuid())
+  clerkUserId    String?              @unique
+  email          String               @unique
+  name           String?
+  status         String               @default("active")
+  memberships    OrganizationMember[]
+  ownedLeads     Lead[]               @relation("LeadOwner")
+  leadReviews    LeadReview[]
+  verifiedSource SourceEvidence[]
+  auditLogs      AuditLog[]
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+}
+
+model Organization {
+  id           String               @id @default(cuid())
+  name         String
+  plan         String               @default("free")
+  status       String               @default("active")
+  projects     Project[]
+  members      OrganizationMember[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+}
+
+model OrganizationMember {
+  id             String         @id @default(cuid())
+  organizationId String
+  userId         String
+  role           MembershipRole
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([organizationId, userId])
+  @@index([role])
+}
+
+model Project {
+  id           String     @id @default(cuid())
+  organizationId String
+  name         String
+  targetNiche  String?
+  targetGeo    Json?
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  searches     Search[]
+  pages        Page[]
+  leads        Lead[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([organizationId])
+}
+
+model Search {
+  id         String       @id @default(cuid())
+  projectId  String
+  query      String
+  country    String?
+  city       String?
+  language   String?
+  status     SearchStatus @default(QUEUED)
+  project    Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  trendQueries TrendQuery[]
+  keywords   Keyword[]
+  adFindings AdFinding[]
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([projectId, status])
+}
+
+model TrendQuery {
+  id         String   @id @default(cuid())
+  searchId   String
+  inputType  String
+  inputValue String
+  search     Search   @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([searchId])
+  @@index([inputValue])
+}
+
+model Keyword {
+  id         String   @id @default(cuid())
+  searchId   String
+  keyword    String
+  cluster    String?
+  intentType String?
+  score      Float?
+  search     Search   @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([searchId, cluster])
+}
+
+model AdFinding {
+  id              String   @id @default(cuid())
+  searchId        String
+  sourceRef       String?
+  pageName        String
+  adCopy          String?  @db.Text
+  ctaText         String?
+  landingUrl      String?
+  platforms       Json?
+  adStatus        String?
+  country         String?
+  creativeThemes  Json?
+  collectedMethod String
+  search          Search   @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  leadId          String?
+  lead            Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([searchId, pageName])
+  @@index([adStatus])
+}
+
+model Page {
+  id             String   @id @default(cuid())
+  projectId      String
+  externalPageId String?
+  name           String
+  category       String?
+  description    String?  @db.Text
+  website        String?
+  phone          String?
+  email          String?
+  city           String?
+  country        String?
+  pageUrl        String?
+  metadataJson   Json?
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  leads          Lead[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([projectId, externalPageId])
+  @@index([projectId, name])
+}
+
+model Lead {
+  id                   String              @id @default(cuid())
+  projectId            String
+  companyName          String
+  niche                String?
+  subNiche             String?
+  pageId               String?
+  pageUrl              String?
+  website              String?
+  contactPage          String?
+  email                String?
+  phone                String?
+  city                 String?
+  country              String?
+  language             String?
+  adActivityDetected   Boolean             @default(false)
+  adThemes             Json?
+  trendMatched         String?
+  qualificationStatus  QualificationStatus @default(UNREVIEWED)
+  enrichmentConfidence Float?
+  sourceProvenance     Json?
+  lastReviewedAt       DateTime?
+  ownerUserId          String?
+  outreachStatus       String              @default("not_started")
+  project              Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  page                 Page?               @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  owner                User?               @relation("LeadOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  adFindings           AdFinding[]
+  scores               LeadScore[]
+  reviews              LeadReview[]
+  enrichmentJobs       EnrichmentJob[]
+  sourceEvidence       SourceEvidence[]
+  crmExports           CrmExport[]
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@index([projectId, qualificationStatus])
+  @@index([ownerUserId])
+}
+
+model LeadScore {
+  id                 String   @id @default(cuid())
+  leadId             String
+  scoreTotal         Int
+  scoreBreakdownJson Json
+  modelVersion       String
+  scoredAt           DateTime @default(now())
+  lead               Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, scoredAt])
+}
+
+model LeadReview {
+  id              String         @id @default(cuid())
+  leadId          String
+  reviewerUserId  String?
+  decision        ReviewDecision
+  reason          String?        @db.Text
+  idealChannel    String?
+  outreachAngle   String?
+  painPointGuess  String?
+  offerFit        String?
+  urgencyLevel    String?
+  notes           String?        @db.Text
+  lead            Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  reviewer        User?          @relation(fields: [reviewerUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([leadId, decision])
+}
+
+model EnrichmentJob {
+  id         String           @id @default(cuid())
+  leadId     String
+  jobType    String
+  status     EnrichmentStatus @default(QUEUED)
+  inputJson  Json?
+  resultJson Json?
+  confidence Float?
+  error      String?          @db.Text
+  lead       Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@index([leadId, status])
+}
+
+model SourceEvidence {
+  id                String             @id @default(cuid())
+  leadId            String
+  sourceType        String
+  sourceUrl         String?
+  snapshotObjectKey String?
+  fieldMapJson      Json?
+  collectedAt       DateTime           @default(now())
+  verifiedByUserId  String?
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  lead              Lead               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  verifiedBy        User?              @relation(fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([leadId, verificationStatus])
+}
+
+model CrmExport {
+  id               String          @id @default(cuid())
+  leadId           String
+  integration      String
+  externalRecordId String?
+  payloadJson      Json
+  status           CrmExportStatus @default(QUEUED)
+  exportedAt       DateTime?
+  error            String?         @db.Text
+  lead             Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([leadId, integration, status])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  organizationId String
+  actorUserId String?
+  entityType  String
+  entityId    String
+  action      String
+  beforeJson  Json?
+  afterJson   Json?
+  ip          String?
+  userAgent   String?
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
+}
