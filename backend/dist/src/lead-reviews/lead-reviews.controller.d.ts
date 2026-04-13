@@ -9,6 +9,7 @@ export declare class LeadReviewsController {
         createdAt: Date;
         updatedAt: Date;
         leadId: string;
+        reviewerUserId: string | null;
         decision: import("@prisma/client").$Enums.ReviewDecision;
         reason: string | null;
         idealChannel: string | null;
@@ -17,6 +18,5 @@ export declare class LeadReviewsController {
         offerFit: string | null;
         urgencyLevel: string | null;
         notes: string | null;
-        reviewerUserId: string | null;
     }>;
 }

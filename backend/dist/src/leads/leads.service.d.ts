@@ -46,6 +46,7 @@ export declare class LeadsService {
             createdAt: Date;
             updatedAt: Date;
             leadId: string;
+            reviewerUserId: string | null;
             decision: import("@prisma/client").$Enums.ReviewDecision;
             reason: string | null;
             idealChannel: string | null;
@@ -54,7 +55,6 @@ export declare class LeadsService {
             offerFit: string | null;
             urgencyLevel: string | null;
             notes: string | null;
-            reviewerUserId: string | null;
         }[];
     } & {
         id: string;
@@ -97,6 +97,7 @@ export declare class LeadsService {
             createdAt: Date;
             updatedAt: Date;
             leadId: string;
+            reviewerUserId: string | null;
             decision: import("@prisma/client").$Enums.ReviewDecision;
             reason: string | null;
             idealChannel: string | null;
@@ -105,7 +106,6 @@ export declare class LeadsService {
             offerFit: string | null;
             urgencyLevel: string | null;
             notes: string | null;
-            reviewerUserId: string | null;
         }[];
         sourceEvidence: {
             id: string;
